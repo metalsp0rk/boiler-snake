@@ -92,6 +92,8 @@ const migrations = [
   require("./migrations/081_retention_moderation_pii"),
   // #905 (F10f-a): send-start stamp for the bridge outbox (requeue floor)
   require("./migrations/082_bridge_sending_at"),
+  // #928 (epic #927): games core — game_settings + game_sessions + game_records
+  require("./migrations/083_games"),
 ];
 
 const helpers = {

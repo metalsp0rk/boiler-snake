@@ -77,6 +77,11 @@ describe("commandVisibility", () => {
     assert.equal(visibilityTier("setxp"), TIERS.staff);
     assert.equal(visibilityTier("honeypot"), TIERS.staff);
     assert.equal(visibilityTier("bridge"), TIERS.staff);
+    // #928 (epic #927): /games rides the staff tier — ManageGuild picker
+    // default + staff_roles allow-overwrites after sync; the builder on the
+    // registry carries the matching defaultMemberPermissions (the both-way
+    // coverage assertion above keeps the tier entry itself pinned).
+    assert.equal(visibilityTier("games"), TIERS.staff);
     // #725 (epic #723): /automod status is the staff-tier read surface.
     assert.equal(visibilityTier("automod"), TIERS.staff);
     // #725: /automodconfig is admin-tier — ManageGuild picker, NO
