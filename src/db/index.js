@@ -47,6 +47,7 @@ const userLinks = require("./repositories/userLinks");
 const events = require("./repositories/events");
 const banRecords = require("./repositories/banRecords");
 const banAppeals = require("./repositories/banAppeals");
+const gameSettings = require("./repositories/gameSettings");
 
 module.exports = {
   db,
@@ -771,4 +772,16 @@ module.exports = {
   listOpenAppeals: banAppeals.listOpenAppeals,
   listFiledAppealsWithoutTicket: banAppeals.listFiledAppealsWithoutTicket,
   listOpenAppealsByUser: banAppeals.listOpenAppealsByUser,
+
+  // games (#928, epic #927 D2) — game_settings / game_sessions / game_records
+  getGameSettings: gameSettings.getGameSettings,
+  getGameSetting: gameSettings.getGameSetting,
+  upsertGameSetting: gameSettings.upsertGameSetting,
+  recordGameScore: gameSettings.recordGameScore,
+  getBestGameRecord: gameSettings.getBestGameRecord,
+  getBestGameRecords: gameSettings.getBestGameRecords,
+  listGameRecords: gameSettings.listGameRecords,
+  loadGameSession: gameSettings.loadGameSession,
+  saveGameSession: gameSettings.saveGameSession,
+  clearGameSession: gameSettings.clearGameSession,
 };

@@ -115,6 +115,11 @@ const COMMAND_VISIBILITY = Object.freeze({
   // reachable: ManageGuild default + staff_roles allow overwrites after
   // `/staff syncpermissions`.
   staffsettings: TIERS.staff,
+  // #928 (epic #927): /games config — staff-tier picker (ManageGuild default
+  // + staff_roles allow overwrites after /staff syncpermissions, rss twin
+  // posture); requireStaffFromContext in the handler stays the security
+  // source of truth. Tier lands in the SAME commit as the command builder.
+  games: TIERS.staff,
   // #745: context-menu report commands (right-click → Apps). Keys are the
   // EXACT context-menu display names — unlike slash names they carry caps +
   // spaces, and they are the registry/dispatch keys verbatim (must match the

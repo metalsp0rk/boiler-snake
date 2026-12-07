@@ -772,6 +772,136 @@ describe("db layer", () => {
     });
   });
 
+  describe("games repositories round-trips (migration 083 + #928)", () => {
+    it("facade exports are reachable via the loadDb()/src/db.js path", () => {
+      for (const name of [
+        "getGameSettings",
+        "getGameSetting",
+        "upsertGameSetting",
+        "recordGameScore",
+        "getBestGameRecord",
+        "getBestGameRecords",
+        "listGameRecords",
+        "loadGameSession",
+        "saveGameSession",
+        "clearGameSession",
+      ]) {
+        assert.equal(typeof api[name], "function", `${name} must be a facade function`);
+      }
+    });
+
+    it("getGameSetting reads a synthesized OFF row WITHOUT writing (#393 law)", () => {
+      const c = communityKey("g-games-read");
+      const rowsBefore = api.db.prepare(`SELECT COUNT(*) AS n FROM game_settings`).get().n;
+      const setting = api.getGameSetting(c, "counting");
+      assert.equal(setting.enabled, 0);
+      assert.equal(setting.channel_id, null);
+      assert.equal(setting.defaulted, true, "marker proves the row never existed");
+      assert.equal(
+        api.db.prepare(`SELECT COUNT(*) AS n FROM game_settings`).get().n,
+        rowsBefore,
+        "the hot read never takes the write lock",
+      );
+      assert.deepEqual(api.getGameSettings(c), [], "absent config = empty list");
+    });
+
+    it("upsertGameSetting creates, patches-what-is-given, and stamps updated_at", () => {
+      const c = communityKey("g-games-upsert");
+      const created = api.upsertGameSetting(c, "counting", { enabled: true, channel_id: "42" });
+      assert.equal(created.enabled, 1);
+      assert.equal(created.channel_id, "42");
+      assert.ok(Number.isSafeInteger(created.updated_at) && created.updated_at > 0);
+
+      // Merge: a patch of ONLY channel keeps enabled and refreshes nothing else.
+      const patched = api.upsertGameSetting(c, "counting", { channel_id: "43" });
+      assert.equal(patched.enabled, 1, "unlisted patch keys keep their stored value");
+      assert.equal(patched.channel_id, "43");
+
+      // Explicit clear + falsy coercion.
+      assert.equal(api.upsertGameSetting(c, "counting", { channel_id: null }).channel_id, null);
+      assert.equal(api.upsertGameSetting(c, "counting", { enabled: 0 }).enabled, 0);
+
+      // Tri-state guard: empty-string channel is a PROGRAMMING error, never a stored "".
+      assert.throws(
+        () => api.upsertGameSetting(c, "counting", { channel_id: "   " }),
+        /channel id required/,
+      );
+      assert.throws(
+        () => api.upsertGameSetting(c, "counting", { bogus: 1 }),
+        /unsupported patch key "bogus"/,
+      );
+
+      // review #8: an explicit undefined is ABSENT, never a destructive
+      // implicit clear/zero (only an explicit null clears the channel).
+      api.upsertGameSetting(c, "counting", { channel_id: "44", enabled: 1 });
+      const untouched = api.upsertGameSetting(c, "counting", {
+        channel_id: undefined,
+        enabled: undefined,
+        settings_json: undefined,
+      });
+      assert.equal(untouched.enabled, 1, "undefined did not zero enabled");
+      assert.equal(untouched.channel_id, "44", "undefined did NOT clear the channel");
+      // ...while an explicit null STILL clears (the command layer's contract).
+      assert.equal(api.upsertGameSetting(c, "counting", { channel_id: null }).channel_id, null);
+    });
+
+    it("recordGameScore validates and stores; readers aggregate correctly", () => {
+      const c = communityKey("g-games-records");
+      const row = api.recordGameScore(c, "counting", {
+        kind: "streak",
+        value: 12,
+        channelId: "55",
+        meta: { by: "u1" },
+        achievedAt: 111,
+      });
+      assert.ok(Number.isSafeInteger(row.id), "AUTOINCREMENT id assigned");
+      assert.equal(row.meta_json, '{"by":"u1"}', "object meta serializes");
+
+      assert.throws(() => api.recordGameScore(c, "counting", { kind: " ", value: 1 }), /kind required/);
+      assert.throws(() => api.recordGameScore(c, "counting", { kind: "k", value: 1.5 }), /finite integer/);
+      assert.throws(() => api.recordGameScore(c, "counting", { kind: "k" }), /finite integer/);
+
+      api.recordGameScore(c, "counting", { kind: "streak", value: 21, achievedAt: 222 });
+      api.recordGameScore(c, "counting", { kind: "mistakes", value: 3, achievedAt: 333 });
+
+      const best = api.getBestGameRecord(c, "counting", "streak");
+      assert.equal(best.value, 21, "MAX wins");
+      assert.equal(api.getBestGameRecord(c, "counting", "never"), null);
+
+      assert.deepEqual(
+        api.getBestGameRecords(c, "counting").map((r) => `${r.kind}:${r.value}`),
+        ["mistakes:3", "streak:21"],
+      );
+
+      assert.deepEqual(
+        api.listGameRecords(c, "counting", { limit: 2 }).map((r) => r.achieved_at),
+        [333, 222],
+        "history is newest-first and bounded",
+      );
+      assert.deepEqual(
+        api.listGameRecords(c, "counting", { kind: "streak" }).map((r) => r.value),
+        [21, 12],
+      );
+    });
+
+    it("game_sessions save/load/clear round-trip keeps state_json opaque", () => {
+      const c = communityKey("g-games-sessions");
+      assert.equal(api.loadGameSession(c, "wordle"), null, "no puzzle before the first save");
+
+      const saved = api.saveGameSession(c, "wordle", '{"answer":"crane","guesses":[]}');
+      assert.equal(saved.state_json, '{"answer":"crane","guesses":[]}');
+      assert.equal(api.loadGameSession(c, "wordle").state_json, saved.state_json);
+
+      api.saveGameSession(c, "wordle", '{"answer":"crane","guesses":["slate"]}');
+      assert.match(api.loadGameSession(c, "wordle").state_json, /slate/, "save replaces");
+
+      assert.throws(() => api.saveGameSession(c, "wordle", ""), /state_json required/);
+
+      assert.equal(api.clearGameSession(c, "wordle"), true);
+      assert.equal(api.clearGameSession(c, "wordle"), false);
+    });
+  });
+
   describe("facade export shape (audit P2, #207)", () => {
     // The facade surface is repository functions plus this explicit set of
     // constants/handles. A typo'd mapping silently exports `undefined` —

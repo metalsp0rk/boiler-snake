@@ -56,7 +56,7 @@ docker compose run --rm bot node src/commands/register.js
 | `src/web/` | Web admin console HTTP surface (Express 5: routes, views, auth) — started by the `web` feature |
 | `src/render/leaderboard.js` | Leaderboard PNG |
 
-**Features:** settings, commandChannels, xp, decay, voice, music, levelRoles, logs, youtube, twitch, githubReleases, rss, honeypot, reactionRoles, eventReminders, events, staffRoles, commandPermissions, staffNotes, warnings, banLifecycle, banAppeals, userinfo, userActivity, retention, tickets, web, gork, automod, bridge, linking.
+**Features:** settings, commandChannels, xp, decay, voice, music, levelRoles, logs, youtube, twitch, githubReleases, rss, honeypot, reactionRoles, eventReminders, events, staffRoles, commandPermissions, staffNotes, warnings, banLifecycle, banAppeals, userinfo, userActivity, retention, tickets, web, gork, automod, bridge, linking, games.
 
 See [docs/architecture.md](docs/architecture.md) for the full layout and boot sequence.
 
