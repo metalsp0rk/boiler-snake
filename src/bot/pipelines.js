@@ -22,6 +22,9 @@ const {
   handleReactionRoleRemoveFluxer,
 } = require("../features/reactionRoles");
 const { recordUserChannelMessage } = require("../features/userActivity");
+// Games (issue #928, phase 1 ships dark): the MessageCreate routing entry.
+// SDK-free (registry + facade only), so a top-level require is safe.
+const { handleGamesMessage } = require("../features/games/runtime");
 const { getDiscordOutbound } = require("../platform/discord/outbound");
 const { normalizeDiscordMessage } = require("../platform/discord/normalize");
 // NormalizedMessage required-field contract (issue #201, audit §6 P2): one
@@ -72,6 +75,10 @@ const bridgeRelay = require("../features/bridge/relay");
  * 8b. bridge enqueue (after honeypot, before activity/XP; never throws)
  * 9. user channel activity counters (all human messages)
  * 10. message XP (with the isPrefixCommand backstop)
+ * 11. games routing (issue #928): Discord-lane ONLY (D12 — bridge/Fluxer
+ *     traffic never feeds games), DETACHED gork-style, ordered AFTER XP so
+ *     game messages earn XP normally (D5); no enabled game owns the channel
+ *     (or an empty registry, phase 1) = cheap pass-through
  *
  * `message` is a NormalizedMessage (output of normalizeDiscordMessage or
  * normalizeFluxerMessage): the normalized fields (authorBot, externalGuildId,
@@ -239,6 +246,19 @@ async function onMessageCreate(outbound, message, opts = {}) {
     await tryAwardMessageXp(outbound, message, {
       isPrefixCommand: Boolean(prefixCommand),
     });
+
+    // 11. Games (issue #928, epic #927): AFTER XP — game messages earn XP
+    // normally (D5) — and DETACHED (the gork posture above): a game failure
+    // can never stall the loop or undo the award. Discord-lane only (D12):
+    // native Fluxer traffic is excluded here; relay copies and echoes already
+    // died at the loop gate. The runtime logs its own faults with ids
+    // ([games] …); this catch is the last-resort guard for the detached
+    // promise itself (rule 1).
+    if (message.platform === "discord") {
+      handleGamesMessage(message, outbound).catch((e) =>
+        console.error("[games] step rejected:", e?.message || e)
+      );
+    }
   } catch (e) {
     if (e instanceof NormalizedMessageContractError) {
       // Adapter-boundary fault, not a feature fault: named distinctly (with

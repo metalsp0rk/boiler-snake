@@ -25,7 +25,7 @@ after(cleanup);
 // surface directly.
 
 describe("command definitions via registry", () => {
-  it("exports 43 slash commands + 5 context menus with unique names", () => {
+  it("exports 44 slash commands + 5 context menus with unique names", () => {
     const { commands } = buildDefaultRegistry();
     // #745: 37 slash builders + "Report Post"/"Report User" context menus.
     // #725: + /automod and /automodconfig (auto-moderation epic #723).
@@ -39,10 +39,12 @@ describe("command definitions via registry", () => {
     // (ban lifecycle: two new slashes + one menu).
     // #773: + /banappeals (ban appeals intake toggle) — wired through
     // src/features/index.js like every other feature command.
-    assert.equal(commands.length, 48);
+    // #928: + /games (games subsystem config, epic #927 phase 1).
+    assert.equal(commands.length, 49);
     const names = commands.map((c) => c.name);
     assert.equal(new Set(names).size, names.length);
     assert.ok(names.includes("eventreminder"));
+    assert.ok(names.includes("games"), "#928 games config surface");
     assert.ok(names.includes("ban"), "#772 staff ban surface");
     assert.ok(names.includes("bannotify"), "#772 ban notification toggles");
     assert.ok(names.includes("Ban member"), "#772 ban context menu");
@@ -223,10 +225,12 @@ describe("buildDefaultRegistry", () => {
       "linking",
       "rss",
       "automod",
+      // #928: games subsystem core (phase 1 — ships dark).
+      "games",
     ]) {
       assert.ok(names.includes(expected), `missing feature ${expected}`);
     }
-    assert.equal(features.length, 31);
+    assert.equal(features.length, 32);
   });
 
   it("registers userinfo button handler", () => {

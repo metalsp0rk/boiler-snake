@@ -33,4 +33,5 @@ module.exports = [
   require("./automod"),
   require("./bridge"),
   require("./linking"),
+  require("./games"),
 ];
